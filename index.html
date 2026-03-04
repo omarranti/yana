@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YANA | Effortlessly Curated</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400&family=Playfair+Display:ital,wght@1,200;1,400;1,700&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --dark-brown: #2C2421;
+            --bone-white: #F9F7F5;
+            --deep-espresso: #1A1513;
+        }
+
+        body {
+            background-color: var(--bone-white);
+            color: var(--dark-brown);
+            font-family: 'Inter', sans-serif;
+            scroll-behavior: smooth;
+            overflow-x: hidden;
+        }
+
+        .playfair {
+            font-family: 'Playfair Display', serif;
+        }
+
+        /* Ghost Outlined Logo */
+        .ghost-logo {
+            font-family: 'Playfair Display', serif;
+            font-style: italic;
+            font-weight: 200;
+            color: transparent;
+            -webkit-text-stroke: 1px var(--dark-brown);
+            letter-spacing: -0.05em;
+        }
+
+        .ghost-logo-light {
+            -webkit-text-stroke: 1px rgba(249, 247, 245, 0.8);
+        }
+
+        /* 3D Header Container */
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 65vh;
+            z-index: 1;
+            background: var(--deep-espresso);
+        }
+
+        .hero-content {
+            position: relative;
+            z-index: 10;
+            height: 65vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+        }
+
+        /* Interaction Styles: Slow, Heavy, Intentional */
+        .grid-item {
+            cursor: pointer;
+            transition: background-color 1.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .grid-item:hover {
+            background-color: #ffffff;
+        }
+
+        .img-zoom {
+            transition: transform 2.5s cubic-bezier(0.16, 1, 0.3, 1), filter 1.5s ease;
+        }
+
+        .grid-item:hover .img-zoom {
+            transform: scale(1.04);
+            filter: grayscale(0%);
+        }
+
+        /* Modal: Dark Modern */
+        #productModal {
+            position: fixed;
+            inset: 0;
+            z-index: 1000;
+            background: rgba(26, 21, 19, 0.98);
+            color: var(--bone-white);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(10px);
+        }
+
+        body.modal-active #productModal {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal-inner {
+            transform: translateY(40px) scale(0.98);
+            transition: all 1.2s cubic-bezier(0.16, 1, 0.3, 1);
+            width: 100%;
+            max-width: 1600px;
+            height: 100vh;
+        }
+
+        body.modal-active .modal-inner {
+            transform: translateY(0) scale(1);
+        }
+
+        /* 3D Product Viewer Placeholder */
+        #three-product-viewer {
+            width: 100%;
+            height: 100%;
+            background: #0d0b0a;
+            cursor: grab;
+            position: relative;
+            z-index: 10;
+        }
+
+        #three-product-viewer:active {
+            cursor: grabbing;
+        }
+
+        .reveal {
+            opacity: 0;
+            transform: translateY(40px);
+            transition: all 1.5s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .reveal.active {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        nav {
+            background: rgba(249, 247, 245, 0.85);
+            backdrop-filter: blur(20px);
+            transition: transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .nav-link {
+            position: relative;
+            padding-bottom: 4px;
+        }
+
+        .nav-link::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 0%;
+            height: 1px;
+            background: var(--dark-brown);
+            transition: width 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .nav-link:hover::after {
+            width: 100%;
+        }
+
+        .size-btn {
+            border: 1px solid rgba(249, 247, 245, 0.2);
+            transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .size-btn:hover,
+        .size-btn.active {
+            background: var(--bone-white);
+            color: var(--dark-brown);
+            border-color: var(--bone-white);
+        }
+    </style>
+</head>
+
+<body class="antialiased selection:bg-[#2C2421] selection:text-[#F9F7F5]">
+
+    <!-- Navigation -->
+    <nav id="main-nav"
+        class="fixed top-0 w-full z-50 px-6 md:px-12 py-8 flex justify-between items-center border-b border-zinc-200/50">
+        <div class="flex space-x-12 text-[9px] tracking-[0.6em] uppercase font-light">
+            <a href="#shop" class="nav-link">Shop</a>
+            <a href="#origin" class="nav-link hidden md:block">Origin</a>
+        </div>
+        <div class="absolute left-1/2 -translate-x-1/2 text-sm tracking-[1.2em] uppercase font-medium">YANA</div>
+        <div class="flex space-x-12 text-[9px] tracking-[0.6em] uppercase font-light">
+            <a href="#" class="nav-link hidden md:block">Search</a>
+            <a href="#" class="nav-link">Bag (0)</a>
+        </div>
+    </nav>
+
+    <!-- 3D Header -->
+    <header class="relative w-full h-[65vh] overflow-hidden">
+        <div id="canvas-container"></div>
+        <div class="hero-content">
+            <h1 class="ghost-logo ghost-logo-light text-6xl md:text-[16rem] mb-6 opacity-0 translate-y-12 transition-all duration-[2.5s] ease-out"
+                id="hero-title">YANA</h1>
+            <div class="w-px h-32 bg-white/20 scale-y-0 origin-top transition-transform duration-[1.5s] delay-700"
+                id="hero-line"></div>
+            <p class="mt-12 text-[9px] md:text-[11px] uppercase tracking-[1em] text-white/50 opacity-0 transition-opacity duration-[2s] delay-[1.5s] text-center"
+                id="hero-subtitle">Effortlessly well curated.</p>
+        </div>
+    </header>
+
+    <!-- Shop Immediate -->
+    <section id="shop" class="reveal pt-10 pb-32">
+        <div class="grid grid-cols-1 md:grid-cols-2 border-t border-zinc-200">
+
+            <!-- Item 001 -->
+            <div class="grid-item group p-8 md:p-24 border-b md:border-r border-zinc-200 relative"
+                onclick="openProduct('Studio Drape Blazer', '$440', '001')">
+                <div
+                    class="absolute top-8 right-8 text-[8px] uppercase tracking-[0.4em] opacity-0 group-hover:opacity-40 transition-opacity duration-1000 z-10">
+                    Interact 3D</div>
+                <div class="aspect-[3/4] overflow-hidden mb-12 bg-[#ebe9e7]">
+                    <img src="https://images.unsplash.com/photo-1594938298603-c8148c4dae35?auto=format&fit=crop&q=80&w=1200"
+                        alt="Studio Drape Blazer" class="w-full h-full object-cover grayscale img-zoom">
+                </div>
+                <div class="flex justify-between items-end">
+                    <div class="space-y-3">
+                        <span class="text-[9px] uppercase tracking-[0.5em] text-zinc-400">Vol. I / 001</span>
+                        <h3 class="text-[11px] uppercase tracking-[0.3em] font-medium">Studio Drape Blazer</h3>
+                    </div>
+                    <p class="text-[11px] tracking-[0.2em] font-light">$440.00</p>
+                </div>
+            </div>
+
+            <!-- Item 002 -->
+            <div class="grid-item group p-8 md:p-24 border-b border-zinc-200 relative"
+                onclick="openProduct('Silk Column Skirt', '$310', '002')">
+                <div
+                    class="absolute top-8 right-8 text-[8px] uppercase tracking-[0.4em] opacity-0 group-hover:opacity-40 transition-opacity duration-1000 z-10">
+                    Interact 3D</div>
+                <div class="aspect-[3/4] overflow-hidden mb-12 bg-[#ebe9e7]">
+                    <img src="https://images.unsplash.com/photo-1581044777550-4cfa60707c03?auto=format&fit=crop&q=80&w=1200"
+                        alt="Silk Column Skirt" class="w-full h-full object-cover grayscale img-zoom">
+                </div>
+                <div class="flex justify-between items-end">
+                    <div class="space-y-3">
+                        <span class="text-[9px] uppercase tracking-[0.5em] text-zinc-400">Vol. I / 002</span>
+                        <h3 class="text-[11px] uppercase tracking-[0.3em] font-medium">Silk Column Skirt</h3>
+                    </div>
+                    <p class="text-[11px] tracking-[0.2em] font-light">$310.00</p>
+                </div>
+            </div>
+
+            <!-- Item 003 -->
+            <div class="grid-item group p-8 md:p-24 border-b md:border-r border-zinc-200 relative"
+                onclick="openProduct('Curated Knit Polo', '$220', '003')">
+                <div
+                    class="absolute top-8 right-8 text-[8px] uppercase tracking-[0.4em] opacity-0 group-hover:opacity-40 transition-opacity duration-1000 z-10">
+                    Interact 3D</div>
+                <div class="aspect-[3/4] overflow-hidden mb-12 bg-[#ebe9e7]">
+                    <img src="https://images.unsplash.com/photo-1624206112918-f140f087f9b5?auto=format&fit=crop&q=80&w=1200"
+                        alt="Curated Knit Polo" class="w-full h-full object-cover grayscale img-zoom">
+                </div>
+                <div class="flex justify-between items-end">
+                    <div class="space-y-3">
+                        <span class="text-[9px] uppercase tracking-[0.5em] text-zinc-400">Vol. I / 003</span>
+                        <h3 class="text-[11px] uppercase tracking-[0.3em] font-medium">Curated Knit Polo</h3>
+                    </div>
+                    <p class="text-[11px] tracking-[0.2em] font-light">$220.00</p>
+                </div>
+            </div>
+
+            <!-- Item 004 -->
+            <div class="grid-item group p-8 md:p-24 border-b border-zinc-200 relative"
+                onclick="openProduct('Structured Dinner Pant', '$380', '004')">
+                <div
+                    class="absolute top-8 right-8 text-[8px] uppercase tracking-[0.4em] opacity-0 group-hover:opacity-40 transition-opacity duration-1000 z-10">
+                    Interact 3D</div>
+                <div class="aspect-[3/4] overflow-hidden mb-12 bg-[#ebe9e7]">
+                    <img src="https://images.unsplash.com/photo-1594633312681-425c7b97ccd1?auto=format&fit=crop&q=80&w=1200"
+                        alt="Structured Dinner Pant" class="w-full h-full object-cover grayscale img-zoom">
+                </div>
+                <div class="flex justify-between items-end">
+                    <div class="space-y-3">
+                        <span class="text-[9px] uppercase tracking-[0.5em] text-zinc-400">Vol. I / 004</span>
+                        <h3 class="text-[11px] uppercase tracking-[0.3em] font-medium">Structured Dinner Pant</h3>
+                    </div>
+                    <p class="text-[11px] tracking-[0.2em] font-light">$380.00</p>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- Origin Story Section (Based on Workbook) -->
+    <section id="origin" class="py-40 md:py-60 px-8 reveal max-w-7xl mx-auto">
+        <div class="grid md:grid-cols-12 gap-16 md:gap-12">
+            <div class="md:col-span-7">
+                <h2 class="playfair italic text-4xl md:text-7xl leading-[1.1] tracking-tighter pr-4">
+                    As a shy girl, YANA is another way I can show people I exist on this temporary home we call Earth.
+                </h2>
+            </div>
+            <div class="md:col-span-5 md:pt-4">
+                <p
+                    class="text-[11px] md:text-[13px] leading-[2.5] uppercase tracking-widest text-zinc-500 mb-16 font-light">
+                    I started YANA to put styles together that look effortlessly well curated. Appearance influences how
+                    others respond to us socially and professionally. It expresses our values, our personality, and our
+                    quiet power.
+                </p>
+                <div class="flex flex-col space-y-8 text-[9px] uppercase opacity-80">
+                    <div class="border-b border-zinc-200 pb-5">
+                        <span class="block tracking-[0.6em] mb-3 font-medium text-black">01. Selfless</span>
+                        <p class="normal-case tracking-widest text-[11px] font-light leading-relaxed text-zinc-500">In a
+                            world filled with greed it’s important to be selfless without ignoring boundaries. It
+                            creates a positive impact in someone's day to day life.</p>
+                    </div>
+                    <div class="border-b border-zinc-200 pb-5">
+                        <span class="block tracking-[0.6em] mb-3 font-medium text-black">02. Compassion</span>
+                        <p class="normal-case tracking-widest text-[11px] font-light leading-relaxed text-zinc-500">We
+                            are God's children. How can you not have compassion...</p>
+                    </div>
+                    <div class="border-b border-transparent pb-5">
+                        <span class="block tracking-[0.6em] mb-3 font-medium text-black">03. Faith</span>
+                        <p class="normal-case tracking-widest text-[11px] font-light leading-relaxed text-zinc-500">Have
+                            confidence in something beyond what you see.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Lifestyle Manifesto (Based on Workbook) -->
+    <section class="py-32 px-8 border-t border-zinc-200 text-center max-w-4xl mx-auto reveal">
+        <h3 class="playfair italic text-3xl md:text-5xl mb-8 tracking-tighter">Captivate the eye. Love yourself.</h3>
+        <p class="text-[11px] uppercase tracking-[0.3em] text-zinc-500 leading-loose font-light">
+            Designed for the woman in her 20s and 30s. For the days of Muay Thai and hot yoga, followed by deep
+            connections over spring water and a lemon drop. YANA makes you feel capable of achieving your goals and
+            connected to your path.
+        </p>
+    </section>
+
+    <!-- Footer -->
+    <footer class="py-32 px-8 bg-white border-t border-zinc-100">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-start gap-20">
+            <div class="space-y-16 w-full md:w-1/2">
+                <div class="ghost-logo text-5xl">YANA.</div>
+                <div class="grid grid-cols-2 gap-x-12 gap-y-8 text-[9px] uppercase tracking-[0.5em] text-zinc-400">
+                    <a href="#" class="hover:text-black transition">Instagram</a>
+                    <a href="#" class="hover:text-black transition">Mailing List</a>
+                    <a href="#" class="hover:text-black transition">Stockists</a>
+                    <a href="#" class="hover:text-black transition">Legal</a>
+                </div>
+            </div>
+            <div class="w-full md:w-1/3">
+                <p class="text-[9px] uppercase tracking-[0.6em] mb-10 font-medium text-zinc-800">Private Studio List</p>
+                <div class="flex border-b border-zinc-200 pb-4 group">
+                    <input type="text" placeholder="Your Email"
+                        class="bg-transparent text-[11px] w-full focus:outline-none italic tracking-wider placeholder:text-zinc-300">
+                    <button
+                        class="text-xs transition-transform duration-500 group-hover:translate-x-2 text-zinc-400">→</button>
+                </div>
+                <p class="mt-8 text-[8px] uppercase tracking-[0.5em] text-zinc-300 leading-relaxed">We respect the
+                    energy you omit. No spam, just pure curation.</p>
+            </div>
+        </div>
+        <div class="mt-40 pt-10 border-t border-zinc-100 flex flex-col md:flex-row justify-between items-center gap-6">
+            <p class="text-[8px] uppercase tracking-[0.4em] text-zinc-300">© 2026 Yana. All rights reserved.</p>
+            <p class="text-[8px] uppercase tracking-[0.4em] text-zinc-300">Effortlessly well curated.</p>
+        </div>
+    </footer>
+
+    <!-- 3D Modal (Chrome Hearts Inspired) -->
+    <div id="productModal" onclick="closeProduct(event)">
+        <div class="modal-inner flex flex-col md:flex-row items-stretch bg-[#100d0c] shadow-2xl overflow-hidden">
+            <button
+                class="fixed top-8 right-8 md:top-12 md:right-12 text-[9px] tracking-[0.8em] uppercase opacity-40 hover:opacity-100 transition-all z-[1100] bg-black/20 px-6 py-4 rounded-full backdrop-blur-md"
+                onclick="closeProduct(null, true)">Close</button>
+
+            <!-- Left: 3D Product Viewer -->
+            <div
+                class="w-full md:w-3/5 h-[50vh] md:h-full relative flex items-center justify-center bg-[#0a0808] group border-b md:border-b-0 md:border-r border-white/5">
+                <div id="three-product-viewer"></div>
+                <div
+                    class="absolute bottom-8 left-1/2 -translate-x-1/2 text-[8px] tracking-[0.6em] uppercase opacity-30 group-hover:opacity-100 transition duration-1000 flex items-center gap-4 pointer-events-none">
+                    <span class="w-8 h-[1px] bg-white/30"></span>
+                    Drag to Rotate 3D
+                    <span class="w-8 h-[1px] bg-white/30"></span>
+                </div>
+            </div>
+
+            <!-- Right: Details -->
+            <div
+                class="w-full md:w-2/5 h-[50vh] md:h-full overflow-y-auto p-8 md:p-16 flex flex-col justify-center bg-[#14100f]">
+                <p id="modalNum" class="text-[9px] tracking-[1em] text-zinc-500 mb-8 uppercase">Vol. I / 001</p>
+                <h2 id="modalTitle"
+                    class="playfair italic text-5xl md:text-7xl mb-8 tracking-tighter leading-[1.1] text-white">Product
+                    Title</h2>
+                <p id="modalPrice" class="text-sm tracking-[0.6em] mb-16 font-light text-zinc-400">$000.00</p>
+
+                <div class="mb-16">
+                    <p class="text-[9px] tracking-[0.6em] uppercase mb-8 opacity-40 text-white">Selection</p>
+                    <div class="flex gap-4">
+                        <button class="size-btn px-8 py-5 text-[10px] tracking-widest uppercase flex-1">XS</button>
+                        <button
+                            class="size-btn px-8 py-5 text-[10px] tracking-widest uppercase flex-1 active">S</button>
+                        <button class="size-btn px-8 py-5 text-[10px] tracking-widest uppercase flex-1">M</button>
+                        <button class="size-btn px-8 py-5 text-[10px] tracking-widest uppercase flex-1">L</button>
+                    </div>
+                </div>
+
+                <button
+                    class="w-full bg-[#F9F7F5] text-[#2C2421] py-7 text-[10px] tracking-[0.8em] uppercase font-bold hover:bg-zinc-300 transition-colors shadow-2xl">Add
+                    to Curation</button>
+
+                <div class="mt-16 pt-12 border-t border-white/10">
+                    <p class="text-[11px] leading-[2.2] text-zinc-400 tracking-widest font-light">
+                        A style put together to look effortlessly well curated. Wear this to your next dinner with
+                        friends, feeling capable, confident, and connected to your path.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 1. Three.js Header Animation
+         */
+        let scene, camera, renderer, mesh;
+        function initHero3D() {
+            const container = document.getElementById('canvas-container');
+            if (!container) return;
+
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            container.appendChild(renderer.domElement);
+
+            // Using an abstract shape to represent the "heavy, intentional" mood
+            const geometry = new THREE.TorusKnotGeometry(12, 3.5, 150, 20);
+            const material = new THREE.MeshBasicMaterial({
+                color: 0x463b37,
+                wireframe: true,
+                transparent: true,
+                opacity: 0.15
+            });
+            mesh = new THREE.Mesh(geometry, material);
+            scene.add(mesh);
+
+            camera.position.z = 35;
+
+            function animate() {
+                requestAnimationFrame(animate);
+                mesh.rotation.x += 0.0008;
+                mesh.rotation.y += 0.0012;
+                renderer.render(scene, camera);
+            }
+            animate();
+        }
+
+        /**
+         * 2. Three.js Product Viewer (Modal)
+         */
+        let prodScene, prodCamera, prodRenderer, prodObject;
+        function initProduct3D() {
+            const container = document.getElementById('three-product-viewer');
+            if (!container) return;
+
+            prodScene = new THREE.Scene();
+            prodCamera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
+            prodRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            prodRenderer.setSize(container.clientWidth, container.clientHeight);
+            prodRenderer.setPixelRatio(window.devicePixelRatio);
+            container.appendChild(prodRenderer.domElement);
+
+            // Representing a 3D garment/sculpture
+            const geometry = new THREE.OctahedronGeometry(2.5, 1);
+            const material = new THREE.MeshStandardMaterial({
+                color: 0x1a1614,
+                roughness: 0.3,
+                metalness: 0.6,
+                wireframe: true,
+                transparent: true,
+                opacity: 0.8
+            });
+
+            // Add an inner solid core
+            const innerGeo = new THREE.OctahedronGeometry(2.3, 1);
+            const innerMat = new THREE.MeshStandardMaterial({ color: 0x050404, roughness: 0.9 });
+            const innerMesh = new THREE.Mesh(innerGeo, innerMat);
+
+            prodObject = new THREE.Group();
+            prodObject.add(new THREE.Mesh(geometry, material));
+            prodObject.add(innerMesh);
+            prodScene.add(prodObject);
+
+            const light = new THREE.DirectionalLight(0xffffff, 1.5);
+            light.position.set(5, 5, 5);
+            prodScene.add(light);
+
+            const backLight = new THREE.DirectionalLight(0xa89584, 0.5);
+            backLight.position.set(-5, -5, -5);
+            prodScene.add(backLight);
+
+            prodScene.add(new THREE.AmbientLight(0x404040));
+
+            prodCamera.position.z = 8;
+
+            let isDragging = false;
+            let previousMousePosition = { x: 0, y: 0 };
+
+            // Mouse Events
+            container.addEventListener('mousedown', (e) => {
+                isDragging = true;
+                previousMousePosition = { x: e.clientX, y: e.clientY };
+                e.stopPropagation();
+            });
+            window.addEventListener('mouseup', () => isDragging = false);
+            window.addEventListener('mousemove', (e) => {
+                if (isDragging) {
+                    const deltaMove = {
+                        x: e.clientX - previousMousePosition.x,
+                        y: e.clientY - previousMousePosition.y
+                    };
+                    if (prodObject) {
+                        prodObject.rotation.y += deltaMove.x * 0.01;
+                        prodObject.rotation.x += deltaMove.y * 0.01;
+                    }
+                }
+                previousMousePosition = { x: e.clientX, y: e.clientY };
+            });
+
+            // Touch Events for Mobile
+            container.addEventListener('touchstart', (e) => {
+                isDragging = true;
+                previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                e.stopPropagation();
+            }, { passive: true });
+            window.addEventListener('touchend', () => isDragging = false);
+            window.addEventListener('touchmove', (e) => {
+                if (isDragging) {
+                    const deltaMove = {
+                        x: e.touches[0].clientX - previousMousePosition.x,
+                        y: e.touches[0].clientY - previousMousePosition.y
+                    };
+                    if (prodObject) {
+                        prodObject.rotation.y += deltaMove.x * 0.015;
+                        prodObject.rotation.x += deltaMove.y * 0.015;
+                    }
+                }
+                previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+            }, { passive: true });
+
+            function render() {
+                requestAnimationFrame(render);
+                if (!isDragging) {
+                    prodObject.rotation.y += 0.002;
+                    prodObject.rotation.x += 0.001;
+                }
+                prodRenderer.render(prodScene, prodCamera);
+            }
+            render();
+        }
+
+        window.onload = () => {
+            initHero3D();
+            initProduct3D();
+
+            // Entrance animations
+            setTimeout(() => {
+                const title = document.getElementById('hero-title');
+                const line = document.getElementById('hero-line');
+                if (title) {
+                    title.style.opacity = '1';
+                    title.style.transform = 'translateY(0)';
+                }
+                if (line) line.style.transform = 'scaleY(1)';
+            }, 500);
+
+            setTimeout(() => {
+                const sub = document.getElementById('hero-subtitle');
+                if (sub) sub.style.opacity = '1';
+            }, 1600);
+        };
+
+        // Modal triggers
+        function openProduct(title, price, num) {
+            document.getElementById('modalTitle').innerText = title;
+            document.getElementById('modalPrice').innerText = price;
+            document.getElementById('modalNum').innerText = `Vol. I / ${num}`;
+            document.body.classList.add('modal-active');
+            document.body.style.overflow = 'hidden';
+
+            // Re-trigger resize for Three.js canvas in modal
+            setTimeout(() => {
+                if (prodCamera && prodRenderer) {
+                    const container = document.getElementById('three-product-viewer');
+                    prodCamera.aspect = container.clientWidth / container.clientHeight;
+                    prodCamera.updateProjectionMatrix();
+                    prodRenderer.setSize(container.clientWidth, container.clientHeight);
+                }
+            }, 100);
+        }
+
+        function closeProduct(e, force = false) {
+            if (force || (e && e.target === document.getElementById('productModal'))) {
+                document.body.classList.remove('modal-active');
+                setTimeout(() => {
+                    document.body.style.overflow = '';
+                }, 800);
+            }
+        }
+
+        // Scroll reveal observer
+        const revealObserver = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('active');
+                    revealObserver.unobserve(entry.target);
+                }
+            });
+        }, { threshold: 0.15 });
+        document.querySelectorAll('.reveal').forEach(el => revealObserver.observe(el));
+
+        // Responsive Resizing for Three.js
+        window.addEventListener('resize', () => {
+            if (camera && renderer) {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            }
+        });
+
+        // Navigation visibility
+        let lastScroll = 0;
+        window.addEventListener('scroll', () => {
+            const current = window.pageYOffset;
+            const nav = document.getElementById('main-nav');
+            if (current > lastScroll && current > 100) nav.style.transform = 'translateY(-100%)';
+            else nav.style.transform = 'translateY(0)';
+            lastScroll = current;
+        });
+
+        // Keyboard support
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeProduct(null, true);
+        });
+
+        // Size button selection
+        document.querySelectorAll('.size-btn').forEach(btn => {
+            btn.addEventListener('click', function () {
+                this.parentElement.querySelectorAll('.size-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+            });
+        });
+    </script>
+</body>
+
+</html>
